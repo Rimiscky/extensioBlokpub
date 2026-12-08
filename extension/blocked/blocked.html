@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Page bloquée</title>
+  <style>
+    body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #f6f6f6; color: #1f1f1f; display: grid; place-items: center; min-height: 100vh; margin: 0; }
+    .card { background: #fff; max-width: 520px; padding: 32px; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,.08); text-align: center; }
+    h1 { font-size: 22px; margin: 12px 0 8px; }
+    .url { word-break: break-all; color: #555; font-size: 13px; background: #f3f3f3; padding: 6px 10px; border-radius: 6px; margin: 12px 0 20px; }
+    button { font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid #c7c7c7; background: #fff; cursor: pointer; margin: 4px; }
+    #back { background: #1a65d6; border-color: #1a65d6; color: #fff; }
+    small { display: block; color: #888; margin-top: 18px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="../icons/icon128.png" width="64" height="64" alt="">
+    <h1>Page bloquée</h1>
+    <p>Ce site est connu pour les pubs forcées, les arnaques ou les logiciels dangereux.</p>
+    <div class="url" id="url">—</div>
+    <button id="back">Revenir en arrière</button>
+    <button id="go">Ouvrir quand même</button>
+    <small>Stop Redirections</small>
+  </div>
+  <script src="blocked.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<!doctype html><html><body style="height:2000px">
+<h1>Streaming</h1>
+<button id="b1" onclick="window.open('http://ads.test/pub1')">Pause (window.open)</button>
+<a id="real" href="http://other.test/vrai" target="_blank">Lien réel</a>
+<button id="b3" onclick="const a=document.createElement('a');a.href='http://ads.test/pub3';a.target='_blank';document.body.appendChild(a);a.click()">Suivant (a.click)</button>
+<button id="b4" onclick="location.href='http://ads.test/pub4'">Redirige</button>
+<a id="bl" href="http://ip186269007.ahcdn.com/">Lien liste noire</a>
+<a id="same" href="http://www.stream.test/autre" target="_blank">Même site</a>
+<iframe id="ifr" src="http://player.test/player.html" width="300" height="150"></iframe>
+<div id="ov-wrap"></div>
+<script>
+function addOverlay(){const a=document.createElement('a');a.id='ov';a.href='http://ads.test/pub5';a.target='_blank';a.style.cssText='position:fixed;inset:0;z-index:9999;opacity:0';document.body.appendChild(a);}
+</script>
+</body></html>

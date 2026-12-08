@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/icon32.png" alt="" width="20" height="20">
+    <h1>Stop Redirections</h1>
+    <label class="switch" title="Activer / désactiver partout">
+      <input type="checkbox" id="enabled">
+      <span></span>
+    </label>
+  </header>
+
+  <p id="disabledNote" class="note" hidden>L'extension est désactivée partout.</p>
+
+  <section id="siteBox">
+    <div class="site"><span class="label">Site :</span> <strong id="site">—</strong></div>
+    <button id="allowBtn" class="btn"></button>
+    <p id="allowedNote" class="note ok" hidden>Ce site est autorisé : rien n'y est bloqué.</p>
+  </section>
+
+  <section>
+    <h2>Bloqué sur cet onglet <span id="count" class="pill">0</span></h2>
+    <ul id="list"></ul>
+    <p id="empty" class="note">Rien n'a été bloqué ici.</p>
+  </section>
+
+  <footer>
+    <span id="listInfo"></span>
+    <button id="updateBtn" class="link">Mettre à jour</button>
+  </footer>
+  <script src="popup.js"></script>
+</body>
+</html>
