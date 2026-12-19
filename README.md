@@ -2,7 +2,7 @@
 
 Extension personnelle qui empêche les sites (streaming, etc.) d'ouvrir des onglets publicitaires ou de te rediriger vers des sites louches quand tu cliques.
 
-Marche sur **Brave, Chrome, Microsoft Edge et Perplexity Comet**. Safari viendra ensuite.
+Marche sur **Brave, Chrome, Microsoft Edge et Perplexity Comet**, et sur **Safari pour iPhone et iPad** (voir [safari/INSTALLER-IPHONE-IPAD.md](safari/INSTALLER-IPHONE-IPAD.md)).
 Le plan complet est dans [docs/CONCEPTION.md](docs/CONCEPTION.md).
 
 ## Installer (5 minutes, une seule fois par navigateur)
