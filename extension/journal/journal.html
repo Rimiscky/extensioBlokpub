@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width">
+  <title>Ce qui est passé – Stop Redirections</title>
+  <style>
+    body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: #f6f6f6; color: #1f1f1f; margin: 0; }
+    main { max-width: 760px; margin: 0 auto; padding: 28px 20px; }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    p { color: #555; margin: 0 0 16px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+    button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #c7c7c7; background: #fff; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    #copy { background: #1a65d6; border-color: #1a65d6; color: #fff; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    #list > li { background: #fff; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; }
+    .what { flex: 1; min-width: 0; }
+    .meta { color: #666; font-size: 13px; }
+    .hops { margin: 6px 0; padding-left: 20px; word-break: break-all; }
+    .hops li:last-child { font-weight: 600; }
+    #list button { padding: 3px 10px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Ce que l'extension a laissé passer</h1>
+    <p>Chaque ligne montre la page de départ, puis tous les sites traversés jusqu'à l'arrivée. La liste reste sur cet ordinateur pendant 7 jours. Retire ce que tu ne veux pas partager, puis copie le reste.</p>
+    <div class="bar">
+      <button id="copy">Copier la liste</button>
+      <button id="clear">Tout effacer</button>
+      <label><input type="checkbox" id="showLinks"> Afficher aussi les liens que tu as cliqués (<span id="linkCount">0</span>)</label>
+    </div>
+    <ul id="list"></ul>
+    <p id="empty" hidden>Rien pour l'instant. Navigue normalement, puis reviens ici quand un site indésirable s'ouvre.</p>
+  </main>
+  <script type="module" src="journal.js"></script>
+</body>
+</html>

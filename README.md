@@ -25,6 +25,7 @@ C'est tout. Les listes de sites dangereux se mettent à jour toutes seules chaqu
 - Clique l'icône pour voir la liste. **« Ouvrir »** rouvre un élément bloqué par erreur.
 - **« Autoriser ce site »** : pour un site de confiance (paiement, banque, connexion Google) où quelque chose ne s'ouvre plus. Plus rien n'y est bloqué.
 - L'**interrupteur** en haut coupe l'extension partout.
+- **« Voir tout et copier la liste »** : ce que l'extension a laissé passer vers un autre site, avec toutes les étapes traversées. Retire les lignes que tu ne veux pas partager, puis « Copier la liste ». Ce journal reste sur l'ordinateur 7 jours, sans les paramètres des adresses, et ignore la navigation privée.
 - Si une page affiche **« Page bloquée »**, c'est un site connu pour les pubs forcées ou les arnaques. « Revenir en arrière » ou « Ouvrir quand même ».
 
 ## Mettre à jour l'extension elle-même
@@ -34,5 +35,5 @@ Remplace le contenu du dossier par la nouvelle version, puis sur la page des ext
 ## Pour les curieux
 
 - `extension/` : le code de l'extension.
-- `tests/` : test automatique dans Chromium (`node tests/test.mjs`, avec un serveur `python3 -m http.server 8099` lancé dans `tests/site`).
+- `tests/` : test automatique dans Chromium (`node tests/test.mjs`, avec un serveur `python3 -m http.server 8099` lancé dans `tests/site`) et `node --test tests/journal.test.mjs` (journal et redirections en chaîne, serveur intégré).
 - Listes utilisées : [HaGeZi Pop-Up Ads et Threat Intelligence Feeds (mini)](https://github.com/hagezi/dns-blocklists).

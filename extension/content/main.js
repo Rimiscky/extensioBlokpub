@@ -73,18 +73,24 @@
     return false;
   }
 
+  // Lien visé au tout début du geste : un piège peut changer l'adresse (ou glisser un lien) entre l'appui et le clic.
+  let gesture = null; // { site, time }
+
   function onPointer(e) {
     if (!e.isTrusted) return;
     lastClick = now();
     const path = e.composedPath ? e.composedPath() : [e.target];
     const a = path.find((n) => n && n.nodeType === 1 && (n.localName === 'a' || n.localName === 'area') && n.href);
+    let site = null;
     if (a && !isTrap(a)) {
-      const site = siteOf(a.href);
-      if (site) {
-        lastIntent = { site, time: lastClick };
-        send({ type: 'intent', site, href: String(a.href) });
-        return;
-      }
+      site = siteOf(a.href);
+    }
+    if (e.type === 'pointerdown') gesture = { site, time: lastClick };
+    else if (gesture && e.detail !== 0 && lastClick - gesture.time < CLICK_WINDOW_MS && site !== gesture.site) site = null;
+    if (site) {
+      lastIntent = { site, time: lastClick };
+      send({ type: 'intent', site, href: String(a.href) });
+      return;
     }
     send({ type: 'click' });
   }

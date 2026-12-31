@@ -1,5 +1,6 @@
 // Cœur de l'extension (service worker).
 import { siteOf } from './lib/site.js';
+import { recordPassed, forgetBlockedTab, removeEntry, clearJournal } from './lib/journal.js';
 
 const LISTS = [
   {
@@ -24,6 +25,7 @@ const LISTS = [
 
 const RULE_ALLOWED_SITES = 1;
 const RULE_DISABLED = 2;
+const RULE_AD_CLICK_FIRST = 10;
 const RULE_LIST_FIRST = 100;
 const RULE_LIST_LAST = 199;
 const RULE_SESSION_FIRST = 1000;
@@ -118,14 +120,107 @@ async function evaluateNewTab(tabId, sourceTabId, url) {
   if (hasIntent(sourceTabId, target)) return;
   await sleep(300); // laisse le temps au message « vrai clic » d'arriver
   if (hasIntent(sourceTabId, target)) return;
+  await closeNewTab(tabId, sourceTabId, url);
+}
+async function closeNewTab(tabId, sourceTabId, url) {
   try { await chrome.tabs.remove(tabId); } catch { return; }
+  forgetBlockedTab(tabId);
   await recordBlocked(sourceTabId, { kind: 'tab', url });
 }
 
 chrome.webNavigation.onCreatedNavigationTarget.addListener((d) => {
+  openers.set(d.tabId, {
+    tabId: d.sourceTabId, time: Date.now(), url: sourceUrlOf(d.sourceTabId), byLink: hasIntent(d.sourceTabId, null),
+  });
   if (siteOf(d.url)) evaluateNewTab(d.tabId, d.sourceTabId, d.url);
   else pendingNewTabs.set(d.tabId, { sourceTabId: d.sourceTabId, time: Date.now() });
 });
+
+// ---------- Journal : ce qui est passé vers un autre site ----------
+const OPENER_WINDOW_MS = 15000;
+const openers = new Map(); // tabId -> {tabId, time, url: Promise, byLink} : page qui a ouvert cet onglet
+const trips = new Map();   // tabId -> {urls, clicked, ownIntents, openerIntents} : navigation en cours, avec ses redirections serveur
+
+async function sourceUrlOf(tabId) {
+  const tabs = await getTabs();
+  if (tabs[tabId] && tabs[tabId].url) return tabs[tabId].url;
+  try { return (await chrome.tabs.get(tabId)).url; } catch { return null; }
+}
+const recentOpener = (tabId) => {
+  const o = openers.get(tabId);
+  return o && Date.now() - o.time < OPENER_WINDOW_MS ? o : null;
+};
+
+function startTrip(tabId, url) {
+  const opener = recentOpener(tabId);
+  const now = Date.now();
+  const recent = (id) => (intents.get(id) || []).filter((i) => now - i.time < INTENT_WINDOW_MS).map((i) => i.site);
+  trips.set(tabId, {
+    urls: [url],
+    clicked: now - (clicks.get(tabId) || 0) < CLICK_WINDOW_MS,
+    ownIntents: recent(tabId),
+    openerIntents: opener ? recent(opener.tabId) : [],
+  });
+}
+chrome.webRequest.onBeforeRedirect.addListener((d) => {
+  const trip = trips.get(d.tabId);
+  if (trip && siteOf(d.redirectUrl)) trip.urls.push(d.redirectUrl);
+}, { urls: ['http://*/*', 'https://*/*'], types: ['main_frame'] });
+
+// Onglet ouvert sans vrai lien, d'abord sur le même site, puis emmené ailleurs (serveur ou script) sans clic dedans.
+async function isHijackedNewTab(d, trip) {
+  const opener = recentOpener(d.tabId);
+  if (!opener || opener.byLink || trip.clicked || trip.ownIntents.length) return false;
+  const source = siteOf(await opener.url);
+  return !!source && siteOf(d.url) !== source && !hasIntent(opener.tabId, null) && !(await isAllowedSite(source));
+}
+
+// Redirection de l'onglet partie juste après un clic, sans vrai lien qui y mène.
+// Tout est jugé au DÉPART de la navigation : un serveur lent ne doit pas la faire passer.
+function isHijackedPage(trip, source, target) {
+  if (!trip.clicked || trip.ownIntents.includes(target)) return false;
+  const first = trip.urls.length ? siteOf(trip.urls[0]) : target;
+  if (trip.ownIntents.includes(first)) return false; // vrai lien qui redirige ensuite
+  return !trip.ownIntents.some((s) => s !== source); // vrai lien vers un autre site : dans le doute, on laisse
+}
+
+async function journalPassage(d, prev, trip) {
+  const quals = d.transitionQualifiers || [];
+  if (d.transitionType !== 'link' && d.transitionType !== 'form_submit') return; // adresse tapée, favori…
+  if (quals.includes('forward_back') || quals.includes('from_address_bar')) return;
+
+  const target = siteOf(d.url);
+  const opener = recentOpener(d.tabId);
+  const from = prev && prev.url ? prev.url : opener ? await opener.url : null;
+  const source = from && siteOf(from);
+  if (!source || !target || target === source) return;
+  try { if ((await chrome.tabs.get(d.tabId)).incognito) return; } catch { return; }
+
+  const firstPage = !(prev && prev.url);
+  const siteIntents = firstPage ? trip.openerIntents : trip.ownIntents;
+  const first = trip.urls.length ? siteOf(trip.urls[0]) : target;
+  const { enabled, allowedSites } = await getSettings();
+  const openedAnyway = (await chrome.declarativeNetRequest.getSessionRules())
+    .some((r) => (r.condition.requestDomains || []).includes(target));
+  let reason = 'unknown';
+  if (!enabled) reason = 'disabled';
+  else if (allowedSites.includes(source)) reason = 'allowed-site';
+  else if (openedAnyway) reason = 'opened-anyway';
+  else if (siteIntents.includes(target)) reason = 'link';
+  else if (first !== target && (first === source || siteIntents.includes(first))) reason = 'redirected';
+  else if (d.transitionType === 'form_submit') reason = 'form';
+  else if (siteIntents.length) reason = 'other-link';
+  else if (!firstPage && !trip.clicked) reason = 'no-click';
+
+  await recordPassed({
+    tabId: d.tabId,
+    kind: opener ? 'tab' : 'redirect',
+    from,
+    urls: [...trip.urls, d.url],
+    reason,
+    follows: !firstPage && !trip.clicked && !trip.ownIntents.length,
+  });
+}
 
 // ---------- 2) Redirections de l'onglet lui-même (filet de sécurité) ----------
 const lastAttempt = new Map(); // tabId -> {url, time} (pour la page « bloqué »)
@@ -133,6 +228,7 @@ const restoring = new Map();   // tabId -> {site, url, time}
 
 chrome.webNavigation.onBeforeNavigate.addListener((d) => {
   if (d.frameId !== 0) return;
+  startTrip(d.tabId, d.url);
   lastAttempt.set(d.tabId, { url: d.url, time: Date.now() });
   chrome.storage.session.set({ ['attempt_' + d.tabId]: { url: d.url, time: Date.now() } }).catch(() => {});
   const p = pendingNewTabs.get(d.tabId);
@@ -145,6 +241,9 @@ chrome.webNavigation.onBeforeNavigate.addListener((d) => {
 chrome.webNavigation.onCommitted.addListener(async (d) => {
   if (d.frameId !== 0) return;
   const newSite = siteOf(d.url);
+  const trip = trips.get(d.tabId) || { urls: [], clicked: false, ownIntents: [], openerIntents: [] };
+  trips.delete(d.tabId);
+  clicks.delete(d.tabId); // ce clic concernait la page précédente
   const quals = d.transitionQualifiers || [];
   const tabs = await getTabs();
   const prev = tabs[d.tabId] || null;
@@ -158,17 +257,14 @@ chrome.webNavigation.onCommitted.addListener(async (d) => {
     return;
   }
 
-  let blockIt = false;
-  if (prev && prev.site && newSite && newSite !== prev.site
-      && d.transitionType === 'link'
-      && !quals.includes('forward_back') && !quals.includes('from_address_bar')) {
-    const lastClick = clicks.get(d.tabId) || 0;
-    const { enabled } = await getSettings();
-    if (enabled && Date.now() - lastClick < CLICK_WINDOW_MS && !hasIntent(d.tabId, null)
-        && !(await isAllowedSite(prev.site))) {
-      blockIt = true;
-    }
+  const userMove = quals.includes('forward_back') || quals.includes('from_address_bar') || d.transitionType !== 'link';
+  const { enabled } = await getSettings();
+  if (enabled && newSite && !userMove && await isHijackedNewTab(d, trip)) {
+    await closeNewTab(d.tabId, openers.get(d.tabId).tabId, d.url);
+    return;
   }
+  const blockIt = enabled && !userMove && prev && prev.site && newSite && newSite !== prev.site
+    && isHijackedPage(trip, prev.site, newSite) && !(await isAllowedSite(prev.site));
 
   if (blockIt) {
     restoring.set(d.tabId, { site: prev.site, url: prev.url, time: Date.now() });
@@ -178,6 +274,7 @@ chrome.webNavigation.onCommitted.addListener(async (d) => {
     return;
   }
 
+  journalPassage(d, prev, trip).catch((e) => console.warn(e));
   if (!newSite) return; // page interne, page « bloqué », etc.
   await updateTab(d.tabId, (t) => {
     if (t.site !== newSite && !quals.includes('forward_back')) t.blocked = [];
@@ -189,6 +286,7 @@ chrome.webNavigation.onCommitted.addListener(async (d) => {
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   intents.delete(tabId); clicks.delete(tabId); lastAttempt.delete(tabId); pendingNewTabs.delete(tabId); restoring.delete(tabId);
+  openers.delete(tabId); trips.delete(tabId);
   updateTab(tabId, () => null);
   chrome.storage.session.remove('attempt_' + tabId).catch(() => {});
 });
@@ -264,6 +362,10 @@ async function updateListsOnline() {
 }
 
 // ---------- Règles « autoriser ce site » et interrupteur général ----------
+const AD_CLICK_PATTERNS = [
+  '[?&]utm_source=adcash(&|#|$)',
+  '[?&][a-z_]+=[0-9]{16}[A-Z]{2}[0-9a-f]{12,}I(&|#|$)',
+];
 async function syncRules() {
   const { enabled, allowedSites } = await getSettings();
   const addRules = [];
@@ -273,10 +375,17 @@ async function syncRules() {
       condition: { initiatorDomains: allowedSites, resourceTypes: ['main_frame'] },
     });
   }
+  // Pages d'arrivée de la régie Adcash : reconnues à la marque ou à l'identifiant de clic présents dans
+  // l'adresse, car le site d'arrivée change tout le temps (et peut être un site connu, comme Opera).
+  AD_CLICK_PATTERNS.forEach((regexFilter, i) => addRules.push({
+    id: RULE_AD_CLICK_FIRST + i, priority: 1,
+    action: { type: 'redirect', redirect: { extensionPath: '/blocked/blocked.html' } },
+    condition: { regexFilter, resourceTypes: ['main_frame'] },
+  }));
   if (!enabled) {
     addRules.push({ id: RULE_DISABLED, priority: 100, action: { type: 'allow' }, condition: { resourceTypes: ['main_frame'] } });
   }
-  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [RULE_ALLOWED_SITES, RULE_DISABLED], addRules });
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [RULE_ALLOWED_SITES, RULE_DISABLED, ...AD_CLICK_PATTERNS.map((_, i) => RULE_AD_CLICK_FIRST + i)], addRules });
 }
 
 async function allowOnce(url) {
@@ -327,7 +436,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
+// Une page web peut fabriquer ces messages : elle n'a droit qu'à ceux-ci, jamais aux réglages ni au journal.
+const PAGE_MESSAGES = new Set(['getConfig', 'intent', 'click', 'blocked']);
+
 async function handle(msg, sender) {
+  const fromExtension = !!sender.url && sender.url.startsWith(chrome.runtime.getURL(''));
+  if (!fromExtension && !PAGE_MESSAGES.has(msg.type)) return false;
   const tabId = sender.tab ? sender.tab.id : undefined;
   switch (msg.type) {
     // --- depuis les pages web ---
@@ -337,7 +451,7 @@ async function handle(msg, sender) {
       return { enabled, allowed: !!topSite && allowedSites.includes(topSite), topSite };
     }
     case 'intent':
-      if (tabId != null && typeof msg.site === 'string') addIntent(tabId, msg.site);
+      if (tabId != null && typeof msg.site === 'string') { clicks.set(tabId, Date.now()); addIntent(tabId, msg.site); }
       return true;
     case 'click':
       if (tabId != null) clicks.set(tabId, Date.now());
@@ -388,6 +502,12 @@ async function handle(msg, sender) {
       await refreshBadge(msg.tabId);
       return true;
     }
+    case 'removeJournalEntry':
+      await removeEntry(msg.id);
+      return true;
+    case 'clearJournal':
+      await clearJournal();
+      return true;
     case 'updateListsNow':
       return updateListsOnline();
     default:

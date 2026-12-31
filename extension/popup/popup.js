@@ -1,3 +1,6 @@
+import { readJournal } from '../lib/journal.js';
+import { KIND as PASSED_KIND, hostOf } from '../lib/journal-text.js';
+
 const KIND = { tab: 'Nouvel onglet fermé', popup: 'Pop-up empêchée', redirect: 'Redirection annulée', list: 'Site de la liste noire' };
 const $ = (id) => document.getElementById(id);
 let tabId = null;
@@ -55,6 +58,24 @@ async function render() {
   $('count').textContent = st.blocked.length;
   $('empty').hidden = st.blocked.length > 0;
 
+  const passed = (await readJournal()).filter((e) => e.reason !== 'link').slice(0, 3);
+  $('passed').replaceChildren(...passed.map((e) => {
+    const row = document.createElement('li');
+    const what = document.createElement('div');
+    what.className = 'what';
+    const dom = document.createElement('div');
+    dom.className = 'dom';
+    dom.textContent = hostOf(e.hops.at(-1));
+    dom.title = e.hops.join('\n');
+    const kind = document.createElement('div');
+    kind.className = 'kind';
+    kind.textContent = `${PASSED_KIND[e.kind]} depuis ${hostOf(e.from)} · ${ago(e.time)}`;
+    what.append(dom, kind);
+    row.append(what);
+    return row;
+  }));
+  $('passedEmpty').hidden = passed.length > 0;
+
   const li = st.listInfo;
   $('listInfo').textContent = li
     ? `Liste : ${li.count.toLocaleString('fr-FR')} sites · ${li.source === 'seed' ? 'copie intégrée' : 'à jour ' + new Date(li.updatedAt).toLocaleDateString('fr-FR')}`
@@ -64,6 +85,11 @@ async function render() {
 $('enabled').addEventListener('change', async (e) => {
   await chrome.runtime.sendMessage({ type: 'setEnabled', enabled: e.target.checked });
   render();
+});
+
+$('journalBtn').addEventListener('click', () => {
+  chrome.tabs.create({ url: chrome.runtime.getURL('journal/journal.html') });
+  window.close();
 });
 
 $('updateBtn').addEventListener('click', async () => {
