@@ -28,3 +28,4 @@ footer { display: flex; justify-content: space-between; align-items: center; pad
 .switch input:checked + span { background: #1a7f37; }
 .switch input:checked + span::before { transform: translateX(14px); }
 #passed { margin-bottom: 8px; }
+#passedEmpty { margin-bottom: 8px; }
