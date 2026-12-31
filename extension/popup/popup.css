@@ -27,3 +27,4 @@ footer { display: flex; justify-content: space-between; align-items: center; pad
 .switch span::before { content: ""; position: absolute; width: 14px; height: 14px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; }
 .switch input:checked + span { background: #1a7f37; }
 .switch input:checked + span::before { transform: translateX(14px); }
+#passed { margin-bottom: 8px; }

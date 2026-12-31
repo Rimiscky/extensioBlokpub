@@ -40,6 +40,15 @@ Ces listes servent uniquement à bloquer **l'ouverture d'une page entière** (no
 - « Même site » = même domaine principal (`video.exemple.com` et `www.exemple.com` sont le même site).
 - Langue de l'interface : français.
 
+## Ajouts de la version 1.1
+
+- **Journal de ce qui passe** (`webNavigation` + `webRequest`, `storage.local`) : départ, étapes, arrivée et raison. 7 jours, 200 entrées, sans paramètres d'adresse ni navigation privée.
+- **Jugement à l'arrivée** : un onglet ouvert sans vrai lien vers une page du même site, qui file ensuite ailleurs, est fermé.
+- **Jugement au départ** : une redirection déclenchée par un clic est annulée même si le serveur met longtemps à répondre.
+- **Lien qui change d'adresse pendant le clic** : il ne compte plus comme un vrai lien.
+- **Régie Adcash** : les pages d'arrivée sont reconnues à l'identifiant de clic dans l'adresse, pas au nom du site, qui change tout le temps.
+- La version Safari n'a pas encore ces ajouts.
+
 ## Limites honnêtes
 
 - Aucun bloqueur n'arrête 100 % des pubs : certains sites changent de méthode souvent. Le compteur et le bouton « ouvrir quand même » sont là pour corriger les rares erreurs.
